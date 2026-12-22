@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Virtuelles Mikroskop Mitose</title>
+<meta name="claude:search" content="Virtuelles Lichtmikroskop mit rundem Sehfeld und einer gezeichneten Zwiebelwurzelspitze. Man verschiebt den Objekttisch, dreht am Objektivrevolver, stellt mit Grob- und Feintrieb scharf, regelt Licht und Blende und bestimmt Mitosephasen. Schwarzes Sehfeld neben hellem Bedienpult mit Karminrot. Auch: Mikroskop-Simulator, Mitose im Mikroskop, Zellteilung.">
+<style>
+:root{color-scheme:light dark;--pult:light-dark(#e6e3dd,#26231f);--ink:light-dark(#1d1a18,#f1ece4);--leise:light-dark(#57504a,#b9b0a5);--taste:light-dark(#fbfaf7,#3a352f);--rand:light-dark(#b5aea4,#5b534a);--rot:#b3124f;--tiefe:light-dark(#c9c4bb,#171512)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--pult);color:var(--ink);font:16px/1.45 "Avenir Next","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}button{cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+:focus-visible{outline:3px solid var(--rot);outline-offset:2px}
+h1,h2,p{margin:0}h2{font-size:16px;font-weight:650;margin-bottom:8px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+main{display:grid;grid-template-columns:minmax(0,1fr);min-height:100vh}
+@media(min-width:960px){main{grid-template-columns:minmax(0,1fr) 400px}}
+.okular{background:#0b0909;color:#f6efe8;padding:14px 16px 18px;display:flex;flex-direction:column;align-items:center;gap:12px}
+.kopf{width:100%;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 20px}
+h1{font-size:22px;line-height:1.1;font-weight:650}
+.werte{font-variant-numeric:tabular-nums;color:#d8cdc2;font-size:15px}.werte b{color:#fff;font-size:19px}
+#feld{position:relative;width:min(100%,calc(100vh - 235px),860px);min-width:min(100%,330px);aspect-ratio:1;border-radius:50%;overflow:hidden;isolation:isolate;background:#000;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none}
+#feld:active{cursor:grabbing}
+#bild{position:absolute;left:-8%;top:-8%;width:116%;height:116%;transition:transform .24s ease-in}
+#feld::after{content:"";position:absolute;inset:0;border-radius:50%;pointer-events:none;background:radial-gradient(circle,transparent 58%,rgba(60,30,10,.16) 84%,rgba(20,8,0,.55) 98%,#000 100%)}
+#netz{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+#status{min-height:46px;max-width:60ch;text-align:center;font-size:16px}
+#phasen{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+#phasen button{min-height:44px;padding:6px 14px;border-radius:22px;border:1.5px solid #85776c;background:#231d1a;color:#fff}
+#phasen button:not(:disabled):hover{background:#b3124f;border-color:#b3124f}#phasen button:disabled{color:#b3a79c;border-color:#453c36;cursor:default}
+@media(min-width:960px){.okular{position:sticky;top:0;height:100vh;align-self:start}}
+@media(max-width:959px){#feld{width:min(100%,43vh);min-width:260px}#phasen:has(:disabled){display:none}.okular{gap:8px;padding:10px 16px}h1{font-size:18px}}
+@media(max-width:959px) and (min-height:600px){.okular{position:sticky;top:0;z-index:5}}
+#phasen b{display:inline-block;min-width:1.2em;margin-left:5px;font-variant-numeric:tabular-nums}
+</style>
+<main>
+<section class="okular" aria-label="Blick durchs Okular">
+  <div class="kopf"><h1>Zwiebelwurzel unter dem Mikroskop</h1><p class="werte" id="werte"></p></div>
+  <div id="feld"><canvas id="bild" role="img" aria-label="Mikroskopisches Bild: Längsschnitt durch eine Wurzelspitze der Küchenzwiebel"></canvas><svg id="netz" viewBox="-50 -50 100 100" aria-hidden="true"></svg></div>
+  <p id="status" role="status"></p>
+  <div id="phasen" role="group" aria-label="Phase der gewählten Zelle"></div>
+</section>
+<style>
+.pult{padding:18px 20px 24px;display:grid;gap:20px;align-content:start;grid-template-columns:minmax(0,1fr)}
+@media(min-width:620px) and (max-width:959px){.pult{grid-template-columns:repeat(2,minmax(0,1fr))}.pult .breit{grid-column:1/-1}}
+#revolver{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;background:var(--tiefe);border-radius:14px;padding:0 6px 8px;overflow:hidden}
+#revolver button{border:0;background:none;padding:0 0 4px;border-radius:0 0 12px 12px;display:grid;justify-items:center;align-content:start;font-weight:600;color:var(--leise)}
+#revolver svg{width:100%;height:92px;transform:translateY(-22px);transition:transform .3s}
+#revolver [aria-checked=true] svg{transform:none}#revolver [aria-checked=true]{color:var(--ink)}
+#revolver span{padding:2px 9px;border-radius:12px}#revolver [aria-checked=true] span{background:var(--rot);color:#fff}
+.tisch{display:grid;grid-template-columns:156px minmax(0,1fr);gap:18px;align-items:center}
+.kreuz{display:grid;grid-template-columns:repeat(3,48px);grid-auto-rows:48px;gap:6px}
+.t{border:1px solid var(--rand);border-bottom-width:3px;background:var(--taste);border-radius:10px;min-height:44px;min-width:44px;display:grid;place-items:center;touch-action:none}
+.t:active{transform:translateY(2px);border-bottom-width:1px}.t svg{width:22px;height:22px;pointer-events:none}
+#karte{width:100%;max-width:170px;height:156px;border-radius:8px;background:#fbf5ec;border:1px solid var(--rand);justify-self:end}
+.triebe{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;text-align:center}
+.knopf{margin:0 auto 8px;border-radius:50%;touch-action:none;cursor:grab;display:block}
+.triebe>div{display:grid;justify-items:center;align-content:end}.paar{display:flex;gap:8px;margin-top:4px}.paar .t{width:52px;font-size:22px;line-height:1}
+label.r{display:grid;grid-template-columns:92px minmax(0,1fr);align-items:center;gap:10px;min-height:44px}input[type=range]{width:100%;accent-color:var(--rot);height:32px}
+.hk{display:flex;gap:10px;align-items:center;min-height:44px}.hk input{width:22px;height:22px;accent-color:var(--rot);flex:none}
+.lang{border:1px solid var(--rand);background:var(--taste);border-radius:10px;min-height:46px;padding:8px 14px;width:100%}
+details{border-top:1px solid var(--rand);padding-top:6px}summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:650}
+details p{font-size:15px;color:var(--leise);margin-bottom:10px}details input{width:100%;min-height:44px;font-size:16px}#breite{border:1px solid var(--rand);background:var(--taste);border-radius:8px;padding:6px 10px;margin:4px 0 10px}
+</style>
+<aside class="pult" aria-label="Bedienung">
+  <div class="breit"><h2 id="hr">Objektivrevolver</h2><div id="revolver" role="radiogroup" aria-labelledby="hr"></div></div>
+  <div><h2>Objekttisch</h2><div class="tisch"><div class="kreuz" id="kreuz"></div><canvas id="karte" role="img" aria-label="Übersicht: Der Kreis zeigt, welche Stelle du gerade siehst"></canvas></div></div>
+  <div><h2>Scharfstellen</h2><div class="triebe" id="triebe"></div></div>
+  <div><h2>Beleuchtung</h2>
+    <label class="r" for="lampe">Lampe<input type="range" id="lampe" min="0" max="100" value="55"></label>
+    <label class="r" for="blende">Blende<input type="range" id="blende" min="0" max="100" value="60"></label></div>
+  <div><h2>Einstellungen</h2>
+    <label class="hk" for="oel"><input type="checkbox" id="oel">Tropfen Immersionsöl auf dem Deckglas</label>
+    <label class="hk" for="skala"><input type="checkbox" id="skala">Messskala im Okular</label>
+    <label class="hk" for="umkehr"><input type="checkbox" id="umkehr" checked>Bild steht kopf (wie im echten Mikroskop)</label></div>
+  <div class="breit"><button class="lang" id="neu" type="button">Von vorn mikroskopieren: 4er-Objektiv, unscharf</button></div>
+  <details class="breit"><summary>Eigenes Foto als Präparat einlegen</summary>
+    <p>Das Foto bleibt auf diesem Gerät und wird nirgendwohin übertragen. Zellen bestimmen geht nur mit der Zwiebelwurzel.</p>
+    <label for="breite">Breite des Fotos in µm</label><input id="breite" type="number" min="20" max="20000" value="1800">
+    <label for="foto">Foto wählen</label><input id="foto" type="file" accept="image/*">
+    <button class="lang" id="zwiebel" type="button" hidden>Wieder die Zwiebelwurzel einlegen</button></details>
+  <p class="breit" style="font-size:14px;color:var(--leise)">Das Präparat ist gezeichnet, kein Foto: Karminfärbung, Zellen und Chromosomen vereinfacht. Tastatur: Pfeile bewegen den Tisch, 1–4 wechseln das Objektiv, + und − drehen den Feintrieb.</p>
+</aside></main>
+<script>
+{
+const $=i=>document.getElementById(i),TAU=Math.PI*2;
+/* ---------- Präparat (Maße in µm) ---------- */
+let seed=20261;const R=()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296},rr=(a,b)=>a+(b-a)*R(),glatt=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)};
+/* Weiches Rauschen von -1 bis 1; mit Periode p kachelbar */
+const hash=(x,y,s)=>{let h=Math.imul(x,374761393)+Math.imul(y,668265263)+Math.imul(s,1274126177)|0;h=Math.imul(h^h>>>13,1274126177);return((h^h>>>16)>>>0)/2147483648-1};
+const N=(x,y,s=0,p=0)=>{const i=Math.floor(x),j=Math.floor(y),a=x-i,b=y-j,f=a*a*(3-2*a),g=b*b*(3-2*b),m=p?n=>((n%p)+p)%p:n=>n,i0=m(i),i1=m(i+1),j0=m(j),j1=m(j+1),t=hash(i0,j0,s),u=hash(i0,j1,s);
+  const o=t+(hash(i1,j0,s)-t)*f,q=u+(hash(i1,j1,s)-u)*f;return o+(q-o)*g};
+const BG=v=>170*Math.exp(-Math.max(v,0)/1100)+30,Q=u=>.6*u*u+.6*u**4,tiefe=(u,t)=>{let v=t;for(let i=0;i<6;i++)v=t-BG(v)*Q(u);return v};
+const quer=(u,t)=>{const v=tiefe(u,t),p=Math.max(v,0);return u*(v<0?185+v*.35:185+125*(1-Math.exp(-p/320)))+14*Math.sin(v/420)};
+/* Gemeinsame Verformung: Benachbarte Zellen teilen sich dadurch exakt dieselbe gewellte Wand. */
+const warp=(x,t)=>{const y=850-t;return[x+7*N(x/95,y/95,1)+2.6*N(x/24,y/24,2)+.7*N(x/7,y/7,3),y+7*N(x/95,y/95,4)+2.6*N(x/24,y/24,5)+.7*N(x/7,y/7,6)]};
+const weich=q=>{const f=new Path2D(),n=q.length,m=i=>{const a=q[i%n],b=q[(i+1)%n];return[(a[0]+b[0])/2,(a[1]+b[1])/2]};f.moveTo(...m(n-1));for(let i=0;i<n;i++)f.quadraticCurveTo(...q[i],...m(i));f.closePath();return f};
+const klecks=(x,y,a,b,n=11,z=.16)=>weich(Array.from({length:n},(_,i)=>{const w=i/n*TAU,k=1+rr(-z,z);return[x+a*k*Math.cos(w),y+b*k*Math.sin(w)]}));
+const zellen=[];
+{
+  const n=26,w=Array.from({length:n},(_,i)=>(i<2||i>n-3?.8:i>9&&i<16?.8:1.05)*rr(.78,1.22)),s=w.reduce((a,b)=>a+b);
+  let k=0;const U=[-1,...w.map(x=>-1+2*(k+=x)/s)],wand=(i,t)=>quer(U[i]+(i&&i<n?.012*N(t/85,i*7.3,8)+.005*N(t/30,i*5.1,9):0),t),kappe=u=>-115*(1-.75*u*u)+BG(0)*Q(u);
+  for(let i=0;i<n;i++){
+    const um=(U[i]+U[i+1])/2,ende=rr(1990,2060);let nr=0,tl=kappe(U[i])+5*N(i*.9,1,11),tr=kappe(U[i+1])+5*N(i*.9+.9,1,11),bo=rr(-2,2),t=(tl+tr)/2,kn=tr-tl,paar=0;
+    while(t<ende){
+      const v=tiefe(um,t+12);let ph=0,h=v<0?rr(18,36):rr(17,31)+Math.max(0,v-750)*rr(.05,.13);
+      if(paar){h=paar;paar=0}else if(v>30&&v<820){if(R()<.18*(1-v/1100)){const q=R();ph=q<.42?1:q<.64?2:q<.79?3:4;h=[0,rr(23,31),rr(25,31),rr(29,35),rr(30,36)][ph]}else if(R()<.16)h=paar=rr(12.5,15)}
+      t+=h;nr++;const br=Math.max(7,wand(i+1,t)-wand(i,t)),st=(quer(um,t+8)-quer(um,t-8))/16,mi=Math.min(1,nr/6),nk=kn*(1-mi)-st*br*mi+rr(-3,3),ol=t-nk/2,or=t+nk/2,bn=rr(-1.6,1.6),q=[];
+      /* Umriss in kurzen Schritten: unten, rechts, oben, links */
+      const kante=(a,b,f)=>{const m=Math.max(3,Math.round(Math.hypot(b[0]-a[0],b[1]-a[1])/3.2));for(let j=0;j<m;j++)q.push(warp(...f(j/m)))};
+      const A=[wand(i,tl),tl],B=[wand(i+1,tr),tr],C=[wand(i+1,or),or],D0=[wand(i,ol),ol],mix=(a,b,j)=>a+(b-a)*j;
+      kante(A,B,j=>[mix(A[0],B[0],j),mix(tl,tr,j)+bo*4*j*(1-j)]);kante(B,C,j=>{const y=mix(tr,or,j);return[wand(i+1,y),y]});
+      kante(C,D0,j=>[mix(C[0],D0[0],j),mix(or,ol,j)+bn*4*j*(1-j)]);kante(D0,A,j=>{const y=mix(ol,tl,j);return[wand(i,y),y]});
+      const cx=q.reduce((a,p)=>a+p[0],0)/q.length,cy=q.reduce((a,p)=>a+p[1],0)/q.length,f=new Path2D();q.forEach((p,j)=>f[j?'lineTo':'moveTo'](...p));f.closePath();
+      let e=q;const run=v<0?4:rr(1.2,2.7);for(let j=0;j<run;j++)e=e.map((p,a)=>{const l=e[(a+e.length-1)%e.length],r=e[(a+1)%e.length];return[(l[0]+2*p[0]+r[0])/4,(l[1]+2*p[1]+r[1])/4]});
+      const ein=v<0?rr(.7,1.3):rr(.35,.75);e=e.map(([x,y])=>{const l=Math.hypot(x-cx,y-cy)||1;return[x-(x-cx)/l*ein,y-(y-cy)/l*ein]});
+      const dicht=Math.max(0,1-Math.max(0,v-600)/700),rand=Math.abs(um)>.9,ton=N(cx/110,cy/110,12),lang=v>800,ph0=!ph;
+      zellen.push({f,i:weich(e),x:cx,y:cy,b:br,h,v,ph,s:seed,leer:ph0&&v>0&&h>18&&R()<.045,g:Math.min(1.12,br/20.5,ph?9:h/17),r:-Math.atan(st)*-1+rr(-.22,.22),
+        hell:(v<0?90:rand?81:91-6*dicht)-3.5*ton+rr(-2.2,2.2),ton:rr(332,343)+5*ton,satt:v<0?30:42+8*ton,kraft:rr(.78,1),
+        lx:lang?rr(-.24,.24)*br:rr(-.09,.09)*br,ly:lang?rr(-.3,.3)*h:rr(-.08,.08)*h,kr:rr(0,TAU),kq:rr(.88,1.1),gross:(v<0?.72:rr(.84,1.02)),nr:Math.floor(R()*18),ox:rr(0,64),oy:rr(0,64),geist:R()<.16?[rr(-.35,.35)*br,rr(-.35,.35)*h]:0});
+      tl=ol;tr=or;bo=bn;
+    }
+  }
+}
+const alt=seed,schmutz=Array.from({length:46},()=>({x:rr(-1500,1500),y:rr(-1500,1500),r:rr(1,5),a:rr(.08,.3)})).map(d=>({...d,p:klecks(d.x,d.y,d.r,d.r*rr(.4,1),9,.35)}));seed=alt;
+/* ---------- Färbung: Farbdichte wird in Farbe übersetzt, dick = dunkel ---------- */
+const flaeche=(w,f)=>{const k=document.createElement('canvas');k.width=k.height=w;const x=k.getContext('2d'),d=x.createImageData(w,w);for(let j=0;j<w;j++)for(let i=0;i<w;i++){const p=f(i,j);if(p){const o=(j*w+i)*4;d.data[o]=p[0];d.data[o+1]=p[1];d.data[o+2]=p[2];d.data[o+3]=p[3]*255}}x.putImageData(d,0,0);return k};
+const farb=(d,a)=>{const t=glatt(.15,1.1,d);return[188-138*t,88-76*t,146-88*t,a]};
+/* Zellkerne: 18 Varianten, 16 µm breit, 10 Bildpunkte je µm */
+const kerne=Array.from({length:18},(_,n)=>{seed=9000+n*77;const o=[rr(0,TAU),rr(0,TAU),rr(0,TAU)],nu=Array.from({length:1+(R()<.55)+(R()<.15)},()=>{const a=rr(0,TAU),q=rr(.6,3.4);return[q*Math.cos(a),q*Math.sin(a),rr(.95,1.65),rr(.8,1.2)]});
+  const k=flaeche(160,(i,j)=>{const x=(i-80)/10,y=(j-80)/10,w=Math.atan2(y,x),r=Math.hypot(x,y),Rn=6.7*(1+.045*Math.sin(2*w+o[0])+.03*Math.sin(3*w+o[1])+.018*Math.sin(5*w+o[2]))+.22*N(x*1.3,y*1.3,n+20),m=glatt(Rn+.32,Rn-.38,r);if(!m)return;
+    const netz=1-Math.abs(N(x*.95+n,y*.95,n+40))*1.6,fein=N(x*2.6,y*2.6,n+60),gr=N(x*.35,y*.35,n+80);let d=.4+.2*netz+.15*fein+.12*gr+.13*glatt(Rn-1.3,Rn-.2,r);
+    for(const[a,b,q,e]of nu)d+=.62*glatt(q+.35,q-.45,Math.hypot((x-a)*e,(y-b)/e)+.25*N(x*1.6,y*1.6,n+99));return farb(d,m*Math.min(.96,.42+d*.6))});seed=alt;return k});
+/* Plasma: kachelbare Körnung mit winzigen Vakuolen, 64 µm */
+const plasma=flaeche(512,(i,j)=>{const x=i/8,y=j/8,g=.5*N(x/4,y/4,31,16)+.35*N(x/2,y/2,32,32)+.4*N(x,y,33,64)+.3*N(x*2,y*2,34,128),v=N(x/2,y/2,35,32);if(v>.62)return[255,247,248,glatt(.62,.95,v)*.2];return g>0?[158,72,120,Math.min(.5,g*.5)]:[255,240,244,Math.min(.4,-g*.42)]});
+let muster=null;
+function details(z){ /* Chromosomen: weiche, unregelmäßige Fäden, einmal je Zelle berechnet, 30 µm breit */
+  seed=z.s;const W=300,F=new Float32Array(W*W),G=new Float32Array(W*W),d=z.d={};
+  const punkt=(x,y,r)=>{const cx=150+x*10,cy=150+y*10,q=r*10;for(let j=Math.max(0,cy-q|0);j<Math.min(W,cy+q+1);j++)for(let i=Math.max(0,cx-q|0);i<Math.min(W,cx+q+1);i++){const e=1-((i-cx)**2+(j-cy)**2)/(q*q);if(e>0){const o=j*W+i;if(e>F[o])F[o]=e;G[o]+=e*.12}}};
+  const faden=(x,y,a,b,u,v,r)=>{const n=Math.ceil((Math.hypot(a-x,b-y)+Math.hypot(u-a,v-b))/.22),s=rr(0,99);for(let i=0;i<=n;i++){const t=i/n,k=1-t;punkt(k*k*x+2*k*t*a+t*t*u,k*k*y+2*k*t*b+t*t*v,r*(1+.2*N(t*n*.3,s,50)))}};
+  if(z.ph===1){const spaet=R(),r=.62+.34*spaet;d.kern=.5-.3*spaet;for(let i=0;i<20;i++){let a=rr(0,TAU),q=Math.sqrt(R())*6.2,x=q*Math.cos(a),y=q*Math.sin(a);a=rr(0,TAU);
+    for(let j=0;j<4-spaet*1.4;j++){a+=rr(-1.2,1.2);let nx=x+2.2*Math.cos(a),ny=y+2.2*Math.sin(a),e=Math.hypot(nx,ny);if(e>6.7){nx*=6.7/e;ny*=6.7/e;a+=1.7}faden(x,y,(x+nx)/2+rr(-.9,.9),(y+ny)/2+rr(-.9,.9),nx,ny,r);x=nx;y=ny}}}
+  if(z.ph===2)for(let i=0;i<16;i++){const x=-7.4+14.8*i/15+rr(-.6,.6),y=rr(-.7,.7);for(const q of[-1,1]){const l=R()<.35?rr(3.4,5.6):rr(1.4,3);faden(x,y+q*.2,x+rr(-.9,.9),y+q*l*.5,x*1.1+rr(-2,2),y+q*l,rr(.8,1.02))}}
+  if(z.ph===3){const e=rr(5,8.2);for(const q of[-1,1]){const kipp=rr(-.08,.08);for(let i=0;i<15;i++){const x=-5.6+11.2*i/14+rr(-.5,.5),cy=q*(e+1.9-Math.abs(x)*.24+rr(-.4,.4))+x*kipp;for(const t of[-1,1]){const l=R()<.3?rr(3.4,4.7):rr(1.8,3.2);faden(x*.8,cy,x*.9+t*rr(.3,1),cy-q*l*.4,x*1.12+t*rr(.1,1.5),cy-q*l,rr(.74,.96))}}}}
+  if(z.ph===4){for(const q of[-1,1]){const kipp=rr(-.12,.12);for(let i=0;i<20;i++){const x=rr(-4.4,4.4),y=q*9+x*kipp+rr(-1.6,1.6)*(1-Math.abs(x)/6.5);faden(x,y,x+rr(-1,1),y+rr(-.7,.7),x+rr(-1.6,1.6),y+rr(-.7,.7),rr(.95,1.35))}}d.platte=rr(.5,1);d.bo=rr(-1.2,1.2)}
+  const n=z.s&1023;d.bild=flaeche(W,(i,j)=>{const o=j*W+i,f=F[o];if(!f)return;const x=i/10,y=j/10,m=glatt(.12,.62,f+.16*N(x*2.4,y*2.4,n));if(m<.01)return;return farb(.62+Math.min(.5,G[o]*.42)+.16*N(x*1.7,y*1.7,n+1),m*.97)});
+  if(z.ph===2||z.ph===3){const s=d.sp=new Path2D();for(let i=0;i<11;i++)for(const q of[-1,1]){const x=rr(-6.5,6.5);s.moveTo(x*.12,q*12);s.quadraticCurveTo(x*.95,q*6,x,q*rr(0,2))}}
+  seed=alt;
+}
+function vakuolen(z){seed=z.s+5;const n=2+(z.h>70);z.va=Array.from({length:n},(_,i)=>klecks(rr(-.06,.06)*z.b,(-.5+(i+.5)/n)*z.h*.86,z.b*rr(.27,.36),z.h*.86/n*rr(.36,.46)));seed=alt}
+function zelle(c,z,px){
+  const fein=px>.85,mittel=px>.25;
+  c.fillStyle=mittel?`hsl(${z.ton-4} 30% ${z.hell-(fein?14:12)}%)`:`hsl(${z.ton} ${z.satt}% ${z.hell-3}%)`;c.fill(z.f);
+  if(mittel){c.strokeStyle=c.fillStyle;c.lineWidth=.5;c.stroke(z.f);c.fillStyle=`hsl(${z.ton} ${z.satt}% ${z.hell}%)`;c.fill(z.i)}
+  if(fein){
+    if(px>2){c.strokeStyle='rgba(255,236,242,.4)';c.lineWidth=.28;c.stroke(z.f)}
+    muster??=c.createPattern(plasma,'repeat');muster.setTransform(new DOMMatrix([.125,0,0,.125,z.ox,z.oy]));c.fillStyle=muster;c.fill(z.i);
+    c.strokeStyle='rgba(150,66,112,.2)';c.lineWidth=1.3;c.stroke(z.i)}
+  c.save();c.translate(z.x,z.y);
+  if(fein&&z.h>44){if(!z.va)vakuolen(z);c.fillStyle='rgba(255,249,248,.55)';c.strokeStyle='rgba(165,90,130,.28)';c.lineWidth=.5;for(const v of z.va){c.fill(v);c.stroke(v)}}
+  const g=z.g;
+  if(z.ph===0){
+    if(fein&&z.geist){c.globalAlpha=.13;c.drawImage(kerne[(z.nr+5)%18],z.geist[0]-7,z.geist[1]-7,14,14)}
+    if(!z.leer){c.translate(z.lx,z.ly);
+      if(mittel){const s=16*g*z.gross;c.globalAlpha=z.kraft;c.scale(1,z.h>z.b*1.35?1.14:1);c.rotate(z.kr);c.scale(z.kq,1/z.kq);c.drawImage(kerne[z.nr],-s/2,-s/2,s,s)}
+      else{c.beginPath();c.arc(0,0,6*g,0,TAU);c.fillStyle='rgba(160,66,130,.6)';c.fill()}}
+  }else{
+    if(!z.d)details(z);const d=z.d;c.rotate(z.r);c.scale(g,g);
+    if(d.kern){c.globalAlpha=d.kern;c.drawImage(kerne[z.nr],-8.6,-8.6,17.2,17.2);c.globalAlpha=1}
+    if(d.sp&&fein){c.strokeStyle='rgba(140,66,112,.17)';c.lineWidth=.34;c.stroke(d.sp)}
+    if(z.ph===4&&fein){const l=z.b/2/g*d.platte*.94;c.lineCap='round';for(const[w,a]of[[2.6,.12],[.75,.5]]){c.strokeStyle=`rgba(146,72,114,${a})`;c.lineWidth=w;c.beginPath();c.moveTo(-l,0);c.quadraticCurveTo(0,d.bo,l,0);c.stroke()}}
+    c.drawImage(d.bild,-15,-15,30,30);
+  }
+  c.restore();
+}
+/* ---------- Mikroskop ---------- */
+/* f: Schärfeebene, t: halbe Schärfentiefe, k: Unschärfe je µm, max: Tischhöhe bis zum Anstoßen, l: Lichtverlust */
+const OBJ=[{x:4,ring:'#d3202a',len:34,f:0,t:15,k:.07,max:400,l:1.06,w:.2},{x:10,ring:'#f2c200',len:46,f:8,t:3,k:.3,max:300,l:1,w:.25},{x:40,ring:'#3f9fdf',len:62,f:4.5,t:.6,k:1.4,max:90,l:.86,w:.4},{x:100,ring:'#fff',len:68,f:6,t:.35,k:2.6,max:45,l:.68,w:.75}];
+const PH=['Interphase','Prophase','Metaphase','Anaphase','Telophase'];
+const JA=['Zellkern mit Hülle, das Chromatin ist fein verteilt.','Die Chromosomen verdichten sich und liegen als Knäuel im Kernbereich.','Die Chromosomen liegen in der Äquatorialebene.','Die Chromatiden wandern zu den beiden Zellpolen.','An beiden Polen liegt ein Chromosomensatz, dazwischen entsteht die neue Zellwand.'];
+const TIPP=['Kannst du einzelne Chromosomen erkennen oder nur einen gleichmäßig gefärbten Kern?','Sind schon Fäden zu sehen? Und sind sie geordnet oder durcheinander?','Wo in der Zelle liegen die Chromosomen: verstreut, in einer Ebene oder an den Polen?','Zähl die Chromosomengruppen und achte darauf, wohin die Schenkel zeigen.','Zähl die Chromosomengruppen und schau genau in die Mitte zwischen ihnen.'];
+const S={o:1,x:10,y:480,z:8,wahl:null,foto:null,fb:1800},zahl=[0,0,0,0,0],fertig=new Set();
+const bild=$('bild'),c=bild.getContext('2d'),feld=$('feld'),karte=$('karte'),kc=karte.getContext('2d');let D=600,dpr=1,dran=false,wechsel=false;
+const O=()=>OBJ[S.o],sf=()=>18000/O().x,mass=()=>D/sf(),dir=()=>$('umkehr').checked?-1:1,klemm=(v,a,b)=>Math.min(b,Math.max(a,v)),de=(n,k=1)=>n.toLocaleString('de-DE',{maximumFractionDigits:k});
+const sagen=t=>$('status').textContent=t;
+function unschaerfe(){const o=O(),a=$('blende').value/100;let u=Math.max(0,Math.abs(S.z-o.f)-o.t*(1.7-a))*o.k;if(o.x===100&&!$('oel').checked)u+=2.6;return Math.min(34,u)}
+function licht(){const a=$('blende').value/100,L=(.3+$('lampe').value/100*1.4)*(.62+.5*a)*O().l,oh=O().x===100&&!$('oel').checked,u=unschaerfe();
+  bild.style.filter=`blur(${(Math.hypot(u,O().w)*D/620).toFixed(2)}px) brightness(${L.toFixed(3)}) contrast(${((1.34-.5*a)*(oh?.72:1)).toFixed(3)})`}
+function malen(){
+  dran=false;c.imageSmoothingQuality='high';const s=mass()*dpr,q=dir(),w=bild.width;c.setTransform(1,0,0,1,0,0);c.fillStyle='#fcf6ec';c.fillRect(0,0,w,w);c.setTransform(s*q,0,0,s*q,w/2-S.x*s*q,w/2-S.y*s*q);
+  const r=w/2/s;
+  if(S.foto){const h=S.fb*S.foto.height/S.foto.width;c.drawImage(S.foto,-S.fb/2,-h/2,S.fb,h)}
+  else{for(const d of schmutz)if(Math.abs(d.x-S.x)<r+9&&Math.abs(d.y-S.y)<r+9){c.fillStyle=`rgba(96,72,60,${d.a})`;c.fill(d.p)}
+    for(const z of zellen)if(Math.abs(z.x-S.x)<r+z.b&&Math.abs(z.y-S.y)<r+z.h)zelle(c,z,s);
+    c.lineWidth=2.4/mass();for(const z of fertig){c.strokeStyle='#0b7a4b';c.stroke(z.f)}
+    if(S.wahl){c.strokeStyle='#0c4fd6';c.lineWidth=3/mass();c.stroke(S.wahl.f)}}
+  licht();uebersicht();
+  $('werte').innerHTML=`<b>${O().x*10}-fach</b> · Sehfeld ${sf()>=1000?de(sf()/1000)+' mm':de(sf(),0)+' µm'}${$('skala').checked?` · 1 Teilstrich = ${de(100/O().x)} µm`:''}`;
+}
+const neu=()=>{if(!dran){dran=true;requestAnimationFrame(malen)}};
+let mini=null;
+function uebersicht(){
+  const w=karte.clientWidth,h=karte.clientHeight;if(!w)return;const H=S.foto?Math.max(S.fb*S.foto.height/S.foto.width,S.fb*h/w)*1.15:2250,s=h/H,key=[w,h,H,dpr,!!S.foto].join();
+  if(mini?.key!==key){mini=document.createElement('canvas');mini.key=key;mini.width=w*dpr;mini.height=h*dpr;const m=mini.getContext('2d');m.imageSmoothingQuality='high';m.fillStyle='#fcf6ec';m.fillRect(0,0,mini.width,mini.height);m.setTransform(s*dpr,0,0,s*dpr,mini.width/2,mini.height/2);
+    if(S.foto){const fh=S.fb*S.foto.height/S.foto.width;m.drawImage(S.foto,-S.fb/2,-fh/2,S.fb,fh)}else for(const z of zellen)zelle(m,z,.1);karte.width=mini.width;karte.height=mini.height}
+  kc.setTransform(1,0,0,1,0,0);kc.drawImage(mini,0,0);kc.setTransform(dpr,0,0,dpr,0,0);kc.strokeStyle='#b3124f';kc.lineWidth=2.5;kc.beginPath();kc.arc(w/2+S.x*s,h/2+S.y*s,Math.max(3.5,sf()/2*s),0,TAU);kc.stroke();
+}
+function hinweis(){
+  const u=unschaerfe();if(S.foto)return sagen(u>1.5?'Unscharf: am Feintrieb nachstellen.':'Dein Foto liegt auf dem Objekttisch.');
+  if(O().x===100&&!$('oel').checked)return sagen('Das 100er ist ein Ölimmersionsobjektiv. Ohne Öl bleibt das Bild flau.');
+  if(u>1.5)return sagen(O().x<40?'Unscharf: erst mit dem Grobtrieb, dann mit dem Feintrieb scharfstellen.':'Unscharf: jetzt nur noch am Feintrieb drehen.');
+  sagen(O().x<40?'Such den Bereich mit den kleinen, dichten Zellen hinter der Wurzelspitze. Dann weiter mit dem 40er.':'Tippe eine Zelle an und bestimme ihre Phase.')}
+function abwahl(){S.wahl=null;knoepfe()}
+function schieben(dx,dy){S.x=klemm(S.x+dx,-1700,1700);S.y=klemm(S.y+dy,-1700,1700);neu()}
+/* Tisch nach rechts: Das Präparat wandert nach rechts, der Blick darauf also nach links. */
+const tisch=(x,y,a)=>schieben(-x*a*sf(),-y*a*sf());
+function hoehe(d){const m=O().max;if(S.z+d>m){S.z=m;sagen('Stopp! Das Objektiv berührt gleich das Deckglas. Senk den Tisch wieder ab.')}else{S.z=Math.max(-400,S.z+d);hinweis()}licht()}
+function objektiv(i){
+  if(i===S.o||wechsel)return;if(S.z>OBJ[i].max)return sagen('Der Tisch steht zu hoch für dieses Objektiv. Senk ihn erst mit dem Grobtrieb ab.');
+  wechsel=true;const v=i>S.o?-1:1;abwahl();bild.style.transform=`translateX(${v*105}%)`;
+  setTimeout(()=>{S.o=i;const oel=i<3&&$('oel').checked;if(oel)$('oel').checked=false;malen();revolver();bild.style.transition='none';bild.style.transform=`translateX(${-v*105}%)`;bild.offsetWidth;bild.style.transition='';bild.style.transform='';wechsel=false;hinweis();if(oel)sagen('Das Öl ist abgewischt. '+$('status').textContent)},250)}
+/* ---------- Bedienelemente ---------- */
+const uid='o';
+$('revolver').innerHTML=OBJ.map((o,i)=>{const e=22+o.len,b=i<2?17:12;return`<button type="button" role="radio" data-o="${i}" aria-label="Objektiv ${o.x}-fach"><svg viewBox="0 0 80 96" aria-hidden="true"><defs><linearGradient id="${uid+i}"><stop stop-color="#77716a"/><stop offset=".3" stop-color="#f4f1ec"/><stop offset=".62" stop-color="#bdb6ad"/><stop offset="1" stop-color="#5d5751"/></linearGradient></defs><path d="M20 0h40v24H20z" fill="#35302c"/><path d="M20 18h40v2H20z" fill="#5d554e"/><path d="M22 24H58V${e-14}L${40+b} ${e-4}V${e}H${40-b}V${e-4}L22 ${e-14}Z" fill="url(#${uid+i})"/><path d="M22 30h36v5H22z" fill="${o.ring}"/><path d="M${44-b} ${e}h${2*b-8}v3H${44-b}z" fill="#1d1a18"/></svg><span>${o.x}×</span></button>`}).join('');
+const revolver=()=>$('revolver').querySelectorAll('button').forEach((b,i)=>{b.setAttribute('aria-checked',i===S.o);b.tabIndex=i===S.o?0:-1});
+$('revolver').onclick=e=>{const b=e.target.closest('button');if(b)objektiv(+b.dataset.o)};
+const pfeil=g=>`<svg viewBox="0 0 24 24" style="transform:rotate(${g}deg)" aria-hidden="true"><path d="M12 4l8 10h-5v6H9v-6H4z" fill="currentColor"/></svg>`;
+$('kreuz').innerHTML=[['0,-1','hinten',0,'2/1'],['-1,0','links',270,'1/2'],['1,0','rechts',90,'3/2'],['0,1','vorn',180,'2/3']].map(([v,n,g,p])=>`<button type="button" class="t" data-t="${v}" aria-label="Objekttisch nach ${n}" style="grid-column:${p[0]};grid-row:${p[2]}">${pfeil(g)}</button>`).join('');
+const rad=(id,r)=>`<svg class="knopf" id="${id}" width="${2*r}" height="${2*r}" viewBox="-50 -50 100 100" aria-hidden="true"><circle r="49" fill="#1f1b18"/><g>${Array.from({length:36},(_,i)=>`<path d="M-2-48h4l-1 8h-2z" fill="#5b524a" transform="rotate(${i*10})"/>`).join('')}<circle r="37" fill="#39332e"/><circle r="30" fill="#4a433c"/><path d="M-2.5-34h5v13h-5z" fill="#f6efe8"/></g></svg>`;
+$('triebe').innerHTML=[['grob','Grobtrieb',52],['fein','Feintrieb',36]].map(([i,n,r])=>`<div>${rad(i,r)}<span>${n}</span><div class="paar"><button type="button" class="t" data-z="${i},-1" aria-label="${n}: Tisch senken">−</button><button type="button" class="t" data-z="${i},1" aria-label="${n}: Tisch heben">+</button></div></div>`).join('');
+const TR={grob:{r:0,u:180},fein:{r:0,u:12}};
+function drehen(n,grad){const t=TR[n];t.r+=grad;$(n).querySelector('g').setAttribute('transform',`rotate(${t.r})`);hoehe(grad/360*t.u)}
+for(const n in TR){const k=$(n);let a=null;const w=e=>{const b=k.getBoundingClientRect();return Math.atan2(e.clientY-b.top-b.height/2,e.clientX-b.left-b.width/2)*180/Math.PI};
+  k.onpointerdown=e=>{a=w(e);k.setPointerCapture(e.pointerId)};k.onpointermove=e=>{if(a===null)return;const b=w(e);drehen(n,(b-a+540)%360-180);a=b};k.onpointerup=k.onpointercancel=()=>a=null}
+let halt=null;
+function tun(b,f){if(b.dataset.t){const[x,y]=b.dataset.t.split(',').map(Number);tisch(x,y,f*.5)}else{const[n,q]=b.dataset.z.split(',');drehen(n,q*f*(n==='grob'?170:150))}}
+document.querySelectorAll('.t').forEach(b=>{
+  b.onpointerdown=e=>{if(e.button)return;tun(b,.09);const h=halt={ab:performance.now()+260};let vor=h.ab;const lauf=t=>{if(halt!==h)return;if(t>vor){tun(b,Math.min(.05,(t-vor)/1000));vor=t}requestAnimationFrame(lauf)};requestAnimationFrame(lauf)};
+  b.onclick=e=>{if(!e.detail)tun(b,.09)};b.oncontextmenu=e=>e.preventDefault()});
+for(const n of['pointerup','pointercancel','blur'])addEventListener(n,()=>halt=null);
+/* Bild ziehen oder Zelle antippen */
+let zug=null;
+feld.onpointerdown=e=>{zug={x:e.clientX,y:e.clientY,w:0};feld.setPointerCapture(e.pointerId)};
+feld.onpointermove=e=>{if(!zug)return;const dx=e.clientX-zug.x,dy=e.clientY-zug.y;zug.w+=Math.hypot(dx,dy);zug.x=e.clientX;zug.y=e.clientY;if(zug.w>6)schieben(-dx/mass()*dir(),-dy/mass()*dir())};
+feld.onpointercancel=()=>zug=null;
+feld.onpointerup=e=>{const z=zug;zug=null;if(!z||z.w>6||S.foto)return;if(O().x<40)return sagen('Dafür ist die Vergrößerung zu klein. Nimm mindestens das 40er-Objektiv.');if(unschaerfe()>3)return sagen('So unscharf kannst du die Phase nicht bestimmen. Stell erst scharf.');
+  const b=feld.getBoundingClientRect(),x=S.x+(e.clientX-b.left-b.width/2)/mass()*dir(),y=S.y+(e.clientY-b.top-b.height/2)/mass()*dir();
+  c.setTransform(1,0,0,1,0,0);const t=zellen.find(q=>Math.abs(q.x-x)<60&&Math.abs(q.y-y)<150&&c.isPointInPath(q.f,x,y));
+  if(!t)return;if(fertig.has(t))return sagen('Diese Zelle hast du schon bestimmt: '+PH[t.ph]+'.');if(t.leer)return sagen('In dieser Zelle liegt der Kern nicht in der Schnittebene. Nimm eine andere.');S.wahl=t;knoepfe();neu();sagen('In welcher Phase ist die markierte Zelle?')};
+feld.addEventListener('wheel',e=>{e.preventDefault();drehen('fein',-Math.sign(e.deltaY)*9)},{passive:false});
+$('phasen').innerHTML=PH.map((p,i)=>`<button type="button" data-p="${i}">${p}<b>0</b></button>`).join('');
+function knoepfe(){$('phasen').querySelectorAll('button').forEach((b,i)=>{b.disabled=!S.wahl;b.lastChild.textContent=zahl[i]})}
+$('phasen').onclick=e=>{const b=e.target.closest('button'),z=S.wahl;if(!b||!z)return;if(+b.dataset.p===z.ph){zahl[z.ph]++;fertig.add(z);abwahl();neu();sagen(`Richtig, ${PH[z.ph]}. ${JA[z.ph]}`)}else sagen(`${PH[b.dataset.p]} passt nicht. ${TIPP[z.ph]}`)};
+/* Okular: Zeiger und Messskala */
+function netz(){let h='';if($('skala').checked){const l=1000/18,x0=-l/2;for(let i=0;i<=100;i++){const x=x0+i*l/100,t=i%10?i%5?1.3:2:3;h+=`<path d="M${x} 0V${-t}" stroke="#111" stroke-width=".12"/>`;if(i%10===0)h+=`<text x="${x}" y="-3.8" font-size="2.3" text-anchor="middle" fill="#111">${i}</text>`}h+=`<path d="M${x0} 0h${l}" stroke="#111" stroke-width=".12"/>`}$('netz').innerHTML=h}
+$('skala').onchange=()=>{netz();neu()};$('umkehr').onchange=neu;$('oel').onchange=()=>{if($('oel').checked&&O().x!==100){$('oel').checked=false;return sagen('Öl brauchst du nur beim 100er-Objektiv.')}licht();hinweis()};
+$('lampe').oninput=licht;$('blende').oninput=()=>{licht()};
+$('neu').onclick=()=>{if(wechsel)return;S.o=0;S.x=520;S.y=-240;S.z=-210;$('oel').checked=false;$('lampe').value=30;abwahl();revolver();neu();sagen('Das 4er-Objektiv ist eingerastet. Stell scharf, such die Wurzel und regle das Licht.')};
+$('foto').onchange=e=>{const f=e.target.files[0];if(!f)return;const i=new Image(),u=URL.createObjectURL(f);i.onload=()=>{URL.revokeObjectURL(u);S.foto=i;S.fb=klemm(+$('breite').value||1800,20,20000);S.x=S.y=0;mini=null;abwahl();$('zwiebel').hidden=false;neu();hinweis()};i.onerror=()=>sagen('Diese Datei lässt sich nicht als Bild öffnen.');i.src=u};
+$('breite').onchange=()=>{if(S.foto){S.fb=klemm(+$('breite').value||1800,20,20000);mini=null;neu()}};
+$('zwiebel').onclick=()=>{S.foto=null;$('foto').value='';$('zwiebel').hidden=true;S.x=10;S.y=480;mini=null;neu();hinweis()};
+addEventListener('keydown',e=>{if(e.target.matches('input')||e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key,p={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[k];
+  if(p){e.preventDefault();if(e.target.closest('#revolver')){const i=klemm(S.o+(p[0]||p[1]),0,3);objektiv(i);$('revolver').children[i].focus()}else tisch(...p,.04)}
+  else if(k>='1'&&k<='4')objektiv(k-1);else if(k==='+')drehen('fein',12);else if(k==='-')drehen('fein',-12)});
+const mess=new ResizeObserver(()=>{D=feld.clientWidth;dpr=Math.min(2,devicePixelRatio||1);const w=Math.round(D*1.16*dpr);if(bild.width!==w)bild.width=bild.height=w;malen()});
+revolver();knoepfe();netz();hinweis();mess.observe(feld);
+}
+</script></body></html>
